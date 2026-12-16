@@ -91,6 +91,8 @@ export const api = {
     }),
 
   listTags: () => request<Tag[]>('/api/v1/tags'),
+  deleteTag: (id: string) =>
+    request<{ deleted: boolean }>(`/api/v1/tags/${id}`, { method: 'DELETE' }),
 
   importJSON: (rawJson: string) =>
     request<ImportResult>('/api/v1/import/json', {

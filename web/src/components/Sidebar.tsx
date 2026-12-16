@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks'
 import type { Folder, Tag, ViewMode } from '../types'
+import type { ConfirmOptions } from './ConfirmModal'
 
 interface SidebarProps {
   folders: Folder[]
@@ -11,8 +12,10 @@ interface SidebarProps {
   onCreateFolder: (name: string, parentId?: string) => Promise<void>
   onRenameFolder: (id: string, name: string) => Promise<void>
   onDeleteFolder: (id: string) => Promise<void>
+  onDeleteTag: (id: string, name: string) => Promise<void>
   onToggleTheme: () => void
   onOpenImportExport: () => void
+  onConfirm: (opts: ConfirmOptions) => void
 }
 
 export function Sidebar({
@@ -25,8 +28,10 @@ export function Sidebar({
   onCreateFolder,
   onRenameFolder,
   onDeleteFolder,
+  onDeleteTag,
   onToggleTheme,
   onOpenImportExport,
+  onConfirm,
 }: SidebarProps) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [creatingParent, setCreatingParent] = useState<string | null>(null)
@@ -138,9 +143,12 @@ export function Sidebar({
                 class="px-1 opacity-70 hover:text-red-400 hover:opacity-100"
                 onClick={(e) => {
                   e.stopPropagation()
-                  if (confirm(`Delete folder "${folder.name}"? Snippets inside will become Uncategorized.`)) {
-                    void onDeleteFolder(folder.id)
-                  }
+                  onConfirm({
+                    title: 'Delete Folder',
+                    message: `Delete folder "${folder.name}"? Snippets inside will become Uncategorized.`,
+                    confirmLabel: 'Delete Folder',
+                    onConfirm: () => onDeleteFolder(folder.id),
+                  })
                 }}
               >
                 ×
@@ -247,19 +255,38 @@ export function Sidebar({
               {tags.map((t) => {
                 const active = view.kind === 'tag' && view.tagName === t.name
                 return (
-                  <button
+                  <div
                     key={t.id}
-                    type="button"
                     onClick={() => onSelectView({ kind: 'tag', tagName: t.name })}
-                    class={`w-full flex items-center justify-between rounded-md px-2.5 py-1 text-xs transition-colors ${
+                    class={`group w-full flex items-center justify-between gap-1 rounded-md px-2.5 py-1 text-xs cursor-pointer transition-colors ${
                       active
                         ? 'bg-indigo-600/20 text-indigo-400 font-medium'
                         : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800/70'
                     }`}
                   >
-                    <span class="truncate">#{t.name}</span>
-                    <span class="text-[10px] opacity-60">{t.snippetCount ?? 0}</span>
-                  </button>
+                    <span class="truncate flex-1">#{t.name}</span>
+                    <span class={`text-[10px] opacity-60 ${!readOnly ? 'group-hover:hidden' : ''}`}>
+                      {t.snippetCount ?? 0}
+                    </span>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        title={`Delete tag #${t.name}`}
+                        class="hidden group-hover:inline-block px-1 opacity-70 hover:text-red-400 hover:opacity-100"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onConfirm({
+                            title: 'Delete Tag',
+                            message: `Delete tag "#${t.name}" from all snippets?`,
+                            confirmLabel: 'Delete Tag',
+                            onConfirm: () => onDeleteTag(t.id, t.name),
+                          })
+                        }}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
                 )
               })}
             </div>

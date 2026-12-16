@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'preact/hooks'
 import { api } from './api'
 import { CommandPalette } from './components/CommandPalette'
+import { ConfirmModal, type ConfirmOptions } from './components/ConfirmModal'
 import { EditorPane } from './components/EditorPane'
 import { ImportExportModal } from './components/ImportExportModal'
 import { Sidebar } from './components/Sidebar'
@@ -24,6 +25,7 @@ export function App() {
   const [loading, setLoading] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [importExportOpen, setImportExportOpen] = useState(false)
+  const [confirmOpts, setConfirmOpts] = useState<ConfirmOptions | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
   const notify = useCallback((msg: string) => {
@@ -190,8 +192,18 @@ export function App() {
             await loadMetadata()
             await loadSnippets()
           }}
+          onDeleteTag={async (id, name) => {
+            await api.deleteTag(id)
+            if (view.kind === 'tag' && view.tagName === name) {
+              setView({ kind: 'all' })
+            }
+            notify(`Deleted tag #${name}`)
+            await loadMetadata()
+            await loadSnippets()
+          }}
           onToggleTheme={() => setDark((d) => !d)}
           onOpenImportExport={() => setImportExportOpen(true)}
+          onConfirm={setConfirmOpts}
         />
 
         <SnippetList
@@ -217,6 +229,7 @@ export function App() {
           onDelete={handleDeleteSnippet}
           onRestore={handleRestoreSnippet}
           onNotify={notify}
+          onConfirm={setConfirmOpts}
         />
       </div>
 
@@ -242,6 +255,8 @@ export function App() {
         }}
         onNotify={notify}
       />
+
+      <ConfirmModal options={confirmOpts} onClose={() => setConfirmOpts(null)} />
 
       {toast && (
         <div class="fixed bottom-4 right-4 z-50 rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs text-zinc-100 shadow-lg">

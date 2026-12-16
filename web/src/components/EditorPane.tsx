@@ -3,6 +3,7 @@ import { format as formatSQL } from 'sql-formatter'
 import type { Folder, FragmentInput, Snippet, SnippetUpdateInput } from '../types'
 import { LANGUAGES } from '../types'
 import { CodeEditor } from './CodeEditor'
+import type { ConfirmOptions } from './ConfirmModal'
 
 interface EditorPaneProps {
   snippet: Snippet | null
@@ -13,6 +14,7 @@ interface EditorPaneProps {
   onDelete: (id: string, permanent: boolean) => Promise<void>
   onRestore: (id: string) => Promise<void>
   onNotify: (msg: string) => void
+  onConfirm: (opts: ConfirmOptions) => void
 }
 
 function extractPlaceholders(text: string): string[] {
@@ -38,6 +40,7 @@ export function EditorPane({
   onDelete,
   onRestore,
   onNotify,
+  onConfirm,
 }: EditorPaneProps) {
   const [title, setTitle] = useState('')
   const [folderId, setFolderId] = useState('')
@@ -87,6 +90,11 @@ export function EditorPane({
     setRenamingIdx(null)
     setSavingState('saved')
   }, [snippet?.id])
+
+  useEffect(() => {
+    if (!snippet) return
+    setTags(snippet.tags.map((t) => t.name))
+  }, [snippet?.id, snippet?.tags])
 
   const scheduleSave = (patch: SnippetUpdateInput) => {
     if (!snippet || readOnly) return
@@ -303,9 +311,12 @@ export function EditorPane({
               <button
                 type="button"
                 onClick={() => {
-                  if (confirm('Permanently delete this snippet?')) {
-                    void onDelete(snippet.id, true)
-                  }
+                  onConfirm({
+                    title: 'Delete Forever',
+                    message: `Permanently delete "${snippet.title}"? This cannot be undone.`,
+                    confirmLabel: 'Delete Forever',
+                    onConfirm: () => onDelete(snippet.id, true),
+                  })
                 }}
                 class="rounded bg-red-600/20 px-2.5 py-1 text-xs font-medium text-red-400 hover:bg-red-600/30"
               >

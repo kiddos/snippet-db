@@ -70,6 +70,35 @@ func TestAPICRUDAndReadOnly(t *testing.T) {
 		t.Fatalf("expected 1 snippet, got %+v", list)
 	}
 
+	// List & delete tag
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/tags", nil)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list tags expected 200, got %d", rec.Code)
+	}
+	var tags []db.Tag
+	_ = json.Unmarshal(rec.Body.Bytes(), &tags)
+	if len(tags) != 1 || tags[0].Name != "perf" {
+		t.Fatalf("expected 1 tag 'perf', got %+v", tags)
+	}
+
+	req = httptest.NewRequest(http.MethodDelete, "/api/v1/tags/"+tags[0].ID, nil)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("delete tag expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/tags", nil)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	var afterTags []db.Tag
+	_ = json.Unmarshal(rec.Body.Bytes(), &afterTags)
+	if len(afterTags) != 0 {
+		t.Fatalf("expected 0 tags after delete, got %+v", afterTags)
+	}
+
 	// Read-only mode blocks POST
 	ro := newTestServer(t, true)
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/folders", bytes.NewBufferString(`{"name":"Blocked"}`))
