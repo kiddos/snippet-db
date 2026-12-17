@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks'
-import { Compartment, EditorState } from '@codemirror/state'
+import { Annotation, Compartment, EditorState } from '@codemirror/state'
 import { EditorView, keymap, lineNumbers, highlightActiveLine } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { defaultHighlightStyle, syntaxHighlighting, bracketMatching } from '@codemirror/language'
@@ -17,6 +17,8 @@ interface CodeEditorProps {
   readOnly?: boolean
   onChange: (value: string) => void
 }
+
+const externalSync = Annotation.define<boolean>()
 
 function langExtension(lang: string) {
   switch (lang.toLowerCase()) {
@@ -49,6 +51,7 @@ export function CodeEditor({ value, language, dark, readOnly = false, onChange }
   const readOnlyComp = useRef(new Compartment())
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
+  const emittedQueueRef = useRef<string[]>([])
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -71,8 +74,13 @@ export function CodeEditor({ value, language, dark, readOnly = false, onChange }
         themeComp.current.of(dark ? oneDark : lightTheme),
         readOnlyComp.current.of(EditorState.readOnly.of(readOnly)),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) {
-            onChangeRef.current(update.state.doc.toString())
+          if (update.docChanged && !update.transactions.some((tr) => tr.annotation(externalSync))) {
+            const nextVal = update.state.doc.toString()
+            emittedQueueRef.current.push(nextVal)
+            if (emittedQueueRef.current.length > 100) {
+              emittedQueueRef.current.shift()
+            }
+            onChangeRef.current(nextVal)
           }
         }),
       ],
@@ -91,10 +99,17 @@ export function CodeEditor({ value, language, dark, readOnly = false, onChange }
   useEffect(() => {
     const view = viewRef.current
     if (!view) return
+    const idx = emittedQueueRef.current.indexOf(value)
+    if (idx !== -1) {
+      emittedQueueRef.current.splice(0, idx + 1)
+      return
+    }
     const current = view.state.doc.toString()
     if (current !== value) {
+      emittedQueueRef.current.length = 0
       view.dispatch({
         changes: { from: 0, to: current.length, insert: value },
+        annotations: externalSync.of(true),
       })
     }
   }, [value])
