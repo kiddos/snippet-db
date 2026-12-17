@@ -95,3 +95,15 @@ export const LANGUAGES = [
   { id: 'yaml', label: 'YAML' },
   { id: 'text', label: 'Plain Text' },
 ] as const
+
+export const DEFAULT_FONT_SIZE = 13.5
+export const MIN_FONT_SIZE = 10
+export const MAX_FONT_SIZE = 24
+export const FONT_SIZE_STEP = 0.5
+
+/** Clamps a font size to [MIN_FONT_SIZE, MAX_FONT_SIZE] snapped to 0.5px increments. */
+export function clampFontSize(size: number): number {
+  if (!Number.isFinite(size)) return DEFAULT_FONT_SIZE
+  const clamped = Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, size))
+  return Math.round(clamped * 2) / 2
+}

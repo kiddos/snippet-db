@@ -6,22 +6,64 @@ import { EditorPane } from './components/EditorPane'
 import { ImportExportModal } from './components/ImportExportModal'
 import { Sidebar } from './components/Sidebar'
 import { SnippetList } from './components/SnippetList'
-import type { Folder, Snippet, SnippetUpdateInput, Tag, ViewMode } from './types'
+import {
+  clampFontSize,
+  DEFAULT_FONT_SIZE,
+  type Folder,
+  type Snippet,
+  type SnippetUpdateInput,
+  type Tag,
+  type ViewMode,
+} from './types'
+
+const STORAGE_KEYS = {
+  theme: 'snippet-db-theme',
+  fontSize: 'snippet-db-font-size',
+  view: 'snippet-db-view',
+  selectedId: 'snippet-db-selected-id',
+  lang: 'snippet-db-lang',
+}
+
+function loadSavedFontSize(): number {
+  const raw = localStorage.getItem(STORAGE_KEYS.fontSize)
+  if (!raw) return DEFAULT_FONT_SIZE
+  const parsed = Number.parseFloat(raw)
+  return clampFontSize(parsed)
+}
+
+function loadSavedView(): ViewMode {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.view)
+    if (!raw) return { kind: 'all' }
+    const parsed = JSON.parse(raw) as ViewMode
+    if (parsed && typeof parsed.kind === 'string') {
+      return parsed
+    }
+  } catch {
+    // ignore malformed stored view
+  }
+  return { kind: 'all' }
+}
 
 export function App() {
   const [dark, setDark] = useState<boolean>(() => {
-    const saved = localStorage.getItem('snippet-db-theme')
+    const saved = localStorage.getItem(STORAGE_KEYS.theme)
     return saved ? saved === 'dark' : true
   })
+  const [fontSize, setFontSize] = useState<number>(loadSavedFontSize)
   const [readOnly, setReadOnly] = useState(false)
   const [folders, setFolders] = useState<Folder[]>([])
   const [tags, setTags] = useState<Tag[]>([])
   const [snippets, setSnippets] = useState<Snippet[]>([])
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    localStorage.getItem(STORAGE_KEYS.selectedId),
+  )
   const [activeSnippet, setActiveSnippet] = useState<Snippet | null>(null)
-  const [view, setView] = useState<ViewMode>({ kind: 'all' })
+  const [view, setView] = useState<ViewMode>(loadSavedView)
   const [searchQuery, setSearchQuery] = useState('')
-  const [langFilter, setLangFilter] = useState('')
+  const [langFilter, setLangFilter] = useState<string>(
+    () => localStorage.getItem(STORAGE_KEYS.lang) ?? '',
+  )
   const [loading, setLoading] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [importExportOpen, setImportExportOpen] = useState(false)
@@ -46,11 +88,41 @@ export function App() {
     }
   }, [dark])
 
+  useEffect(() => {
+    document.documentElement.style.setProperty('--editor-font-size', `${fontSize}px`)
+    localStorage.setItem(STORAGE_KEYS.fontSize, String(fontSize))
+  }, [fontSize])
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.view, JSON.stringify(view))
+  }, [view])
+
+  useEffect(() => {
+    if (selectedId) {
+      localStorage.setItem(STORAGE_KEYS.selectedId, selectedId)
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.selectedId)
+    }
+  }, [selectedId])
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.lang, langFilter)
+  }, [langFilter])
+
   const loadMetadata = useCallback(async () => {
     const [h, f, t] = await Promise.all([api.health(), api.listFolders(), api.listTags()])
     setReadOnly(h.readOnly)
     setFolders(f)
     setTags(t)
+    setView((cur) => {
+      if (cur.kind === 'folder' && !f.some((folder) => folder.id === cur.folderId)) {
+        return { kind: 'all' }
+      }
+      if (cur.kind === 'tag' && !t.some((tag) => tag.name === cur.tagName)) {
+        return { kind: 'all' }
+      }
+      return cur
+    })
   }, [])
 
   const loadSnippets = useCallback(async () => {
@@ -174,6 +246,7 @@ export function App() {
           tags={tags}
           view={view}
           dark={dark}
+          fontSize={fontSize}
           readOnly={readOnly}
           onSelectView={setView}
           onCreateFolder={async (name, parentId) => {
@@ -202,6 +275,7 @@ export function App() {
             await loadSnippets()
           }}
           onToggleTheme={() => setDark((d) => !d)}
+          onFontSizeChange={(size) => setFontSize(clampFontSize(size))}
           onOpenImportExport={() => setImportExportOpen(true)}
           onConfirm={setConfirmOpts}
         />
@@ -224,6 +298,7 @@ export function App() {
           snippet={activeSnippet}
           folders={folders}
           dark={dark}
+          fontSize={fontSize}
           readOnly={readOnly}
           onSave={handleSaveSnippet}
           onDelete={handleDeleteSnippet}

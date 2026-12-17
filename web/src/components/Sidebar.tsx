@@ -1,5 +1,13 @@
 import { useState } from 'preact/hooks'
-import type { Folder, Tag, ViewMode } from '../types'
+import {
+  DEFAULT_FONT_SIZE,
+  FONT_SIZE_STEP,
+  MAX_FONT_SIZE,
+  MIN_FONT_SIZE,
+  type Folder,
+  type Tag,
+  type ViewMode,
+} from '../types'
 import type { ConfirmOptions } from './ConfirmModal'
 
 interface SidebarProps {
@@ -7,6 +15,7 @@ interface SidebarProps {
   tags: Tag[]
   view: ViewMode
   dark: boolean
+  fontSize: number
   readOnly: boolean
   onSelectView: (view: ViewMode) => void
   onCreateFolder: (name: string, parentId?: string) => Promise<void>
@@ -14,6 +23,7 @@ interface SidebarProps {
   onDeleteFolder: (id: string) => Promise<void>
   onDeleteTag: (id: string, name: string) => Promise<void>
   onToggleTheme: () => void
+  onFontSizeChange: (size: number) => void
   onOpenImportExport: () => void
   onConfirm: (opts: ConfirmOptions) => void
 }
@@ -23,6 +33,7 @@ export function Sidebar({
   tags,
   view,
   dark,
+  fontSize,
   readOnly,
   onSelectView,
   onCreateFolder,
@@ -30,6 +41,7 @@ export function Sidebar({
   onDeleteFolder,
   onDeleteTag,
   onToggleTheme,
+  onFontSizeChange,
   onOpenImportExport,
   onConfirm,
 }: SidebarProps) {
@@ -294,7 +306,40 @@ export function Sidebar({
         </div>
       </div>
 
-      <div class="p-2 border-t border-zinc-200 dark:border-zinc-800">
+      <div class="p-2 border-t border-zinc-200 dark:border-zinc-800 space-y-2">
+        <div class="flex items-center justify-between px-1">
+          <span class="text-xs text-zinc-500 dark:text-zinc-400">Font size</span>
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              title="Decrease font size"
+              aria-label="Decrease font size"
+              disabled={fontSize <= MIN_FONT_SIZE}
+              onClick={() => onFontSizeChange(fontSize - FONT_SIZE_STEP)}
+              class="rounded border border-zinc-300 dark:border-zinc-700 px-1.5 py-0.5 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:pointer-events-none"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              title="Reset font size to default"
+              onClick={() => onFontSizeChange(DEFAULT_FONT_SIZE)}
+              class="min-w-[3.25rem] rounded px-1 py-0.5 text-center text-xs font-mono text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
+            >
+              {fontSize}px
+            </button>
+            <button
+              type="button"
+              title="Increase font size"
+              aria-label="Increase font size"
+              disabled={fontSize >= MAX_FONT_SIZE}
+              onClick={() => onFontSizeChange(fontSize + FONT_SIZE_STEP)}
+              class="rounded border border-zinc-300 dark:border-zinc-700 px-1.5 py-0.5 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:pointer-events-none"
+            >
+              +
+            </button>
+          </div>
+        </div>
         <button
           type="button"
           onClick={onOpenImportExport}

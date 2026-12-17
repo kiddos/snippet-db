@@ -9,6 +9,7 @@ interface EditorPaneProps {
   snippet: Snippet | null
   folders: Folder[]
   dark: boolean
+  fontSize?: number
   readOnly: boolean
   onSave: (id: string, patch: SnippetUpdateInput) => Promise<void>
   onDelete: (id: string, permanent: boolean) => Promise<void>
@@ -35,6 +36,7 @@ export function EditorPane({
   snippet,
   folders,
   dark,
+  fontSize,
   readOnly,
   onSave,
   onDelete,
@@ -86,10 +88,31 @@ export function EditorPane({
           }))
         : [{ label: 'query.sql', language: 'sql', content: '' }],
     )
-    setActiveIdx(0)
+    const savedIdx = (() => {
+      try {
+        const raw = localStorage.getItem('snippet-db-active-tab')
+        if (!raw) return 0
+        const parsed = JSON.parse(raw) as { snippetId?: string; index?: number }
+        if (parsed.snippetId === snippet.id && typeof parsed.index === 'number') {
+          return Math.max(0, Math.min(parsed.index, Math.max(0, snippet.fragments.length - 1)))
+        }
+      } catch {
+        // ignore
+      }
+      return 0
+    })()
+    setActiveIdx(savedIdx)
     setRenamingIdx(null)
     setSavingState('saved')
   }, [snippet?.id])
+
+  useEffect(() => {
+    if (!snippet) return
+    localStorage.setItem(
+      'snippet-db-active-tab',
+      JSON.stringify({ snippetId: snippet.id, index: activeIdx }),
+    )
+  }, [snippet?.id, activeIdx])
 
   useEffect(() => {
     if (!snippet) return
@@ -522,6 +545,7 @@ export function EditorPane({
             value={activeFrag.content}
             language={activeFrag.language}
             dark={dark}
+            fontSize={fontSize}
             readOnly={readOnly}
             onChange={(val) => updateActiveFrag({ content: val })}
           />

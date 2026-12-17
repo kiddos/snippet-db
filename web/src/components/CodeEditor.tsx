@@ -10,10 +10,13 @@ import { json } from '@codemirror/lang-json'
 import { javascript } from '@codemirror/lang-javascript'
 import { oneDark } from '@codemirror/theme-one-dark'
 
+import { DEFAULT_FONT_SIZE } from '../types'
+
 interface CodeEditorProps {
   value: string
   language: string
   dark: boolean
+  fontSize?: number
   readOnly?: boolean
   onChange: (value: string) => void
 }
@@ -43,11 +46,25 @@ function langExtension(lang: string) {
   }
 }
 
-export function CodeEditor({ value, language, dark, readOnly = false, onChange }: CodeEditorProps) {
+function fontSizeTheme(size: number) {
+  return EditorView.theme({
+    '&': { fontSize: `${size}px` },
+  })
+}
+
+export function CodeEditor({
+  value,
+  language,
+  dark,
+  fontSize = DEFAULT_FONT_SIZE,
+  readOnly = false,
+  onChange,
+}: CodeEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const langComp = useRef(new Compartment())
   const themeComp = useRef(new Compartment())
+  const fontSizeComp = useRef(new Compartment())
   const readOnlyComp = useRef(new Compartment())
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
@@ -72,6 +89,7 @@ export function CodeEditor({ value, language, dark, readOnly = false, onChange }
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
         langComp.current.of(langExtension(language)),
         themeComp.current.of(dark ? oneDark : lightTheme),
+        fontSizeComp.current.of(fontSizeTheme(fontSize)),
         readOnlyComp.current.of(EditorState.readOnly.of(readOnly)),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !update.transactions.some((tr) => tr.annotation(externalSync))) {
@@ -135,6 +153,15 @@ export function CodeEditor({ value, language, dark, readOnly = false, onChange }
       effects: themeComp.current.reconfigure(dark ? oneDark : lightTheme),
     })
   }, [dark])
+
+  // Sync font size
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view) return
+    view.dispatch({
+      effects: fontSizeComp.current.reconfigure(fontSizeTheme(fontSize)),
+    })
+  }, [fontSize])
 
   // Sync readOnly
   useEffect(() => {
